@@ -132,7 +132,7 @@ canvas { display: block; }
 
 /* ---------- 가사: 왼쪽 정렬, 지금 줄이 크고 나머지는 52px로 작게 ---------- */
 #lyrics { position: absolute; left: var(--m); top: 0; height: 100%;
-  width: min(calc(100vw - var(--m) * 2 - var(--p) * 620), calc(var(--p) * 1150)); transition: opacity 0.6s ease; }
+  width: min(calc(100vw - var(--m) * 2 - var(--p) * 580), calc(var(--p) * 1150)); transition: opacity 0.6s ease; }
 #lyricsInner { position: absolute; inset: 0; will-change: transform; }
 .idle #lyrics, .nolyrics #lyrics { opacity: 0; }
 .ly {

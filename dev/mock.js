@@ -136,6 +136,14 @@
       x.fillStyle = '#fff'; x.fillRect(96, 128, 64, 22); x.fillStyle = '#111'; x.fillRect(98, 130, 60, 18);
       return { url: cv.toDataURL('image/png'), colors: ['#aaaaaa', '#555555', '#222222'] };
     }
+    var SOLID = { orange: ['#f08a24', '#ffb347', '#ffd27a'], green: ['#1f9d55', '#2ecc71', '#b8f2c9'], red: ['#c0262d', '#e03a3e', '#ff8a80'], blue: ['#1e4fd8', '#3d7bff', '#9ec1ff'] };
+    if (SOLID[kind]) {                // 한 색이 거의 전부인 커버(배경이 탁해지지 않는지 보려고)
+      var sp = SOLID[kind], sg = x.createLinearGradient(0, 0, 256, 256);
+      sg.addColorStop(0, sp[0]); sg.addColorStop(1, sp[1]);
+      x.fillStyle = sg; x.fillRect(0, 0, 256, 256);
+      x.fillStyle = sp[2]; x.beginPath(); x.arc(128, 128, 40, 0, 7); x.fill();
+      return { url: cv.toDataURL('image/png'), colors: sp };
+    }
     var pal = kind === 'white' ? ['#fbfbf8', '#e9e9e4', '#ffffff'] : seed === 2 ? ['#0d3b66', '#16a085', '#f4d35e'] : ['#2d2a6e', '#c9456f', '#f6a85a'];
     var gr = x.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
@@ -145,7 +153,7 @@
     return { url: cv.toDataURL('image/png'), colors: pal };
   }
   var bgMode = q.get('bg') || 'cover';
-  var coverKind = scene === 'whitecover' ? 'white' : (scene === 'bwcover' || q.get('cover') === 'bw') ? 'bw' : 'color';
+  var coverKind = scene === 'whitecover' ? 'white' : (scene === 'bwcover' || q.get('cover') === 'bw') ? 'bw' : (q.get('cover') || 'color');
 
   /* ---------- 가짜 사진(내 사진 배경용, 전부 코드로 만든다) ---------- */
   // 실제 배경화면 코드는 'file:///' + 경로로 불러오므로, Image의 src 설정을 감싸 가짜 경로(C:/mock/...)만 그림으로 바꿔 준다.
@@ -265,12 +273,12 @@
     var snare = Math.exp(-off * 9) * (Math.floor(t * 2) % 2 ? 1 : 0.3);
     for (var side = 0; side < 2; side++) {
       for (var i = 0; i < 64; i++) {
-        var base = 0.05 + 0.5 * Math.exp(-i / 14);
-        var low = i < 10 ? kick * (1.6 - i * 0.1) : 0;
-        var mid = (i > 12 && i < 40) ? snare * 0.45 : 0;
-        var wob = 0.5 + 0.5 * Math.sin(t * (1.3 + i * 0.07) + i * 0.9 + side * 1.7);
-        var hat = i > 40 ? 0.12 * (Math.floor(t * 8) % 2) * Math.exp(-((t * 8) % 1) * 5) : 0;
-        arr[side * 64 + i] = Math.max(0, (base * (0.5 + wob * 0.7) + low + mid + hat) * 0.5);
+        var base = 0.1 + 0.4 * Math.exp(-i / 34);
+        var low = i < 10 ? kick * (0.9 - i * 0.05) : 0;
+        var mid = (i > 12 && i < 40) ? snare * 0.3 : 0;
+        var pn = Math.abs(Math.sin(i * 0.9 + t * 1.1 + side) * Math.cos(i * 0.37 - t * 0.7));   // 막대마다 다른 높낮이
+        var hat = i > 40 ? 0.1 * (Math.floor(t * 8) % 2) * Math.exp(-((t * 8) % 1) * 5) : 0;
+        arr[side * 64 + i] = Math.max(0, (base * (0.35 + pn * 1.1) + low + mid + hat) * 0.5);
       }
     }
     if (cb.audio) cb.audio(arr);

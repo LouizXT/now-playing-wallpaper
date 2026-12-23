@@ -13,9 +13,11 @@
 
   var FRAG = '#version 300 es\n' +
     'precision highp float;\n' +
-    'uniform vec2 res; uniform float t, fade, bass, bright, mact; uniform vec2 mouse; uniform sampler2D tA, tB;\n' +
+    'uniform vec2 res; uniform float t, fade, bass, bright, mact; uniform vec2 mouse; uniform vec3 avgA, avgB; uniform sampler2D tA, tB;\n' +
     'out vec4 outc;\n' +
     'float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\n' +
+    // 노랑·주황은 어두워지면 탁한 갈색·올리브가 되니 붉은 쪽으로 옮긴다
+    'vec3 warm(vec3 c){ float w = smoothstep(0.1, 0.35, (min(c.r, c.g) - c.b) / max(c.r, 0.02)); c.g *= 1.0 - 0.5 * w; return c; }\n' +
     'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);\n' +
     '  return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y); }\n' +
     'void main(){\n' +
@@ -33,11 +35,23 @@
     '  vec2 q = vec2(uv.x, 1.0 - uv.y);\n' +
     '  q = vec2(0.5, 0.4) + (q - 0.5) * 0.85 + (w1 - 0.5) * 0.36 + (w2 - 0.5) * 0.2 - md * 0.05 * mg;\n' +
     '  vec3 c = mix(texture(tA, q).rgb, texture(tB, q).rgb, fade);\n' +
+    '  c = warm(c);\n' +
     '  float l = dot(c, vec3(0.299, 0.587, 0.114));\n' +
     '  c = max(mix(vec3(l), c, 1.2), 0.0);\n' +                         // 채도 1.2배
-    '  float lt = (0.065 + 0.15 * pow(l, 0.8)) * (1.0 + 0.08 * bass) * bright;\n' +
+    '  float gain = (1.0 + 0.08 * bass) * bright;\n' +
+    // 바탕: 커버의 어두운 쪽 평균색. 번짐: 워프된 커버 색을 큰 덩어리 마스크로 얹는다(가사 자리는 약하게)
+    '  vec3 base = warm(mix(avgA, avgB, fade));\n' +
+    '  float sat = (max(max(base.r, base.g), base.b) - min(min(base.r, base.g), base.b)) / max(max(base.r, base.g), max(base.b, 0.05));\n' +
+    '  base = mix(base, vec3(0.30, 0.27, 0.62) * dot(base, vec3(0.333)) * 2.2, 0.5 * clamp(sat * 2.0, 0.0, 1.0));\n' +
+    '  float bl = dot(base, vec3(0.299, 0.587, 0.114));\n' +
+    '  float lb = (0.075 + 0.1 * pow(bl, 0.8)) * gain;\n' +
+    '  base = base * lb / max(bl, 0.04);\n' +
+    '  float lt = (0.065 + 0.15 * pow(l, 0.8)) * gain;\n' +
     '  lt = lt / pow(1.0 + pow(lt / 0.27, 4.0), 0.25);\n' +             // 밝기 상한: 흰 커버·밝은 설정에서도 가사가 읽힌다
-    '  vec3 col = c * lt / max(l, 0.04);\n' +
+    '  vec3 blob = c * lt * 1.35 / max(l, 0.04);\n' +
+    '  float m = smoothstep(0.40, 0.62, w1.x * 0.55 + w2.y * 0.45);\n' +
+    '  float rw = mix(0.15, 1.0, smoothstep(0.18, 0.6, length((uv - vec2(0.3, 0.5)) * vec2(1.0, 1.6))));\n' +
+    '  vec3 col = mix(base, blob, m * rw);\n' +
     '  col *= min(1.0, 0.5 / max(max(col.r, max(col.g, col.b)), 0.001));\n' +   // 한 채널만 튀는 것 방지
     '  col *= 1.0 - 0.18 * smoothstep(0.45, 1.15, length((uv - 0.5) * vec2(1.0, 1.25)));\n' +
     '  col += vec3(0.03) * mg;\n' +
@@ -51,6 +65,7 @@
 
   var bg, gl, prog = null, loc = {};
   var texA = null, texB = null;
+  var avgA = NEUTRAL, avgB = NEUTRAL;   // 바탕색(어두운 쪽에 무게를 둔 평균)
   var canA = null, canB = null;        // 컨텍스트가 복구될 때 다시 올릴 원본(64x64)
   var fade = 1;
   var srcKey = null, loadToken = 0;
@@ -118,7 +133,7 @@
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-    ['res', 't', 'fade', 'bass', 'bright', 'mact', 'mouse', 'tA', 'tB'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
+    ['res', 't', 'fade', 'bass', 'bright', 'mact', 'mouse', 'tA', 'tB', 'avgA', 'avgB'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
     gl.uniform1i(loc.tA, 0);
     gl.uniform1i(loc.tB, 1);
     texA = newTex(); texB = newTex();
@@ -144,8 +159,22 @@
     bg.height = Math.max(1, Math.round(window.innerHeight * RENDER_SCALE));
   };
 
-  function swapIn(canvas) {
+  // 흐린 커버의 평균색: 밝은 해 같은 작은 하이라이트가 바탕을 물들이지 않게 어두운 픽셀에 무게를 둔다
+  function averageOf(canvas) {
+    try {
+      var d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      var r = 0, g = 0, b = 0, w = 0;
+      for (var i = 0; i < d.length; i += 4) {
+        var lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255, k = Math.exp(-lum * 6);
+        r += d[i] * k; g += d[i + 1] * k; b += d[i + 2] * k; w += k;
+      }
+      return w > 0 ? [r / w / 255, g / w / 255, b / w / 255] : NEUTRAL;
+    } catch (e) { return NEUTRAL; }
+  }
+
+  function swapIn(canvas, avg) {
     canA = canB; canB = canvas; fade = 0;
+    avgA = avgB; avgB = avg;
     if (gl && !gl.isContextLost()) {
       gl.activeTexture(gl.TEXTURE0); upload(texA, canA);
       gl.activeTexture(gl.TEXTURE1); upload(texB, canB);
@@ -159,14 +188,15 @@
     if (key === srcKey) return;
     srcKey = key;
     var token = ++loadToken;
-    if (!url) { swapIn(flat(rgb || NEUTRAL)); return; }
+    if (!url) { swapIn(flat(rgb || NEUTRAL), rgb || NEUTRAL); return; }
     var img = new Image();
     img.onload = function () {
       if (token !== loadToken) return;
-      swapIn(blurred(img));
+      var bc = blurred(img);
+      swapIn(bc, averageOf(bc));
       img.onload = null; img.onerror = null; img.src = '';
     };
-    img.onerror = function () { if (token === loadToken) swapIn(flat(rgb || NEUTRAL)); };
+    img.onerror = function () { if (token === loadToken) swapIn(flat(rgb || NEUTRAL), rgb || NEUTRAL); };
     img.src = url;
   };
 
@@ -186,6 +216,8 @@
     gl.uniform1f(loc.bass, input.bass);
     gl.uniform1f(loc.bright, input.bright);
     gl.uniform1f(loc.mact, mact);
+    gl.uniform3f(loc.avgA, avgA[0], avgA[1], avgA[2]);
+    gl.uniform3f(loc.avgB, avgB[0], avgB[1], avgB[2]);
     gl.uniform2f(loc.mouse, input.mouseX, 1 - input.mouseY);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };

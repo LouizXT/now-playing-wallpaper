@@ -189,26 +189,25 @@
     s.el.className = s.el.className.replace(/\bs[0-3]\b/, SIZE_CLASSES[k]);
   }
 
-  // 줄 높이를 미리 잰다. 싱크 가사는 두 줄을 넘으면 글자 크기를 한 단계씩 낮춘다(줄바꿈은 지금 줄 크기로 정하고, 다른 줄은 같은 모양으로 줄여 보인다).
+  // 줄 높이를 미리 잰다. 싱크 가사는 줄바꿈을 지금 줄 크기로 정하고, 다른 줄은 같은 모양으로 줄여 보인다.
   function remeasure() {
     if (!slots.length) return;
     var n = slots.length, i;
     if (lyr.kind === 'plain') {
       for (i = 0; i < n; i++) { setSize(slots[i], 3); slots[i].h = slots[i].el.offsetHeight; }
     } else {
-      for (i = 0; i < n; i++) setSize(slots[i], 0);
-      for (var pass = 0; pass < 3; pass++) {
-        var again = false;
-        for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
-        if (pass === 2) break;
-        var lh = SIZES[pass] * opts.lyricsize * p * 1.22;
-        for (i = 0; i < n; i++) {
-          var s = slots[i];
-          if (s.size === pass && s.h > lh * 2.4) { setSize(s, pass + 1); again = true; }
-        }
-        if (!again) break;
+      // 한 줄로 들어가는 가장 큰 글자부터 고른다: 88 한 줄 → 72 한 줄 → 88 두 줄 → 72 두 줄 → 58.
+      // 단계마다 쓰기를 모두 한 뒤 읽어서 레이아웃 계산을 단계 수(최대 5번)로 줄인다.
+      var STAGES = [[0, 1.5], [1, 1.5], [0, 2.5], [1, 2.5]];
+      var pending = slots.slice(), j;
+      for (var st = 0; st < STAGES.length && pending.length; st++) {
+        var sz = STAGES[st][0], maxH = SIZES[sz] * opts.lyricsize * p * 1.22 * STAGES[st][1];
+        for (j = 0; j < pending.length; j++) setSize(pending[j], sz);
+        for (j = 0; j < pending.length; j++) pending[j].h = pending[j].el.offsetHeight;
+        pending = pending.filter(function (q) { return q.h > maxH; });
       }
-      for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
+      for (j = 0; j < pending.length; j++) setSize(pending[j], 2);
+      for (j = 0; j < pending.length; j++) pending[j].h = pending[j].el.offsetHeight;
     }
     for (i = 0; i < n; i++) { onFlag[i] = 0; slots[i].el.classList.remove('on', 'cur'); }
     var c = curIdx, st = curStart;
