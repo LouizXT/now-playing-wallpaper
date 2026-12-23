@@ -68,20 +68,6 @@ LRCLIB에서 못 찾으면 한글 제목을 영어 제목으로 바꿔 보려고
 내 사진·사진 폴더는 이 PC의 파일을 화면에 그려 보여 줄 뿐이에요. 사진 내용이나 경로를 어디로도 보내지 않아요.
 받은 가사는 해석한 줄·단어 시간만 이 PC의 `localStorage`(`nowplaying.lyrics.v2`, 최근 50곡)에 저장해요. 보내고 싶지 않으면 설정에서 **가사 표시**를 끄세요(끄면 요청도 하지 않아요).
 
-## 개발
-
-```
-node dev/serve.mjs                    # http://127.0.0.1:5173/now-playing/index.html?scene=word 로 미리보기
-node --test dev/test/                 # 테스트
-node dev/shot.mjs                     # 장면별 스크린샷(Chrome 필요, 경로는 맥의 `/Applications/Google Chrome.app` 기준이라 다른 운영체제에서는 `dev/shot.mjs`의 `CHROME` 값을 고쳐요, 기본 저장 위치는 NP_SCRATCH 또는 임시 폴더)
-node dev/live-check.mjs               # 실제 LRCLIB로 가사 찾기 점검(가사 본문은 출력하지 않아요)
-node dev/coverage.mjs                 # 실제 LRCLIB·iTunes로 40곡 커버리지 측정(몇 분 걸려요, 본문은 출력하지 않아요)
-node dev/contrast.mjs 파일.png        # 글자를 숨기고 찍은 스크린샷으로 글자 대비 측정
-```
-
-미리보기 장면(`?scene=`): `word`(기본) `line` `unsynced` `nolyrics` `paused` `idle` `nocover` `bwcover` `colorcover` `whitecover` `long` `gap` `notimeline` `offline`, 시작 위치는 `&t=초`, 내 사진 배경은 `&bg=photo` 또는 `&bg=folder`(가짜 사진을 코드로 만들어 써요. `&photo=white` 밝은 사진, `&ratio=wide` 21:9 사진, `&blur=숫자` `&dim=0~0.9` `&interval=분`), 실제 가사 서버는 `&live=1`(`&title=&artist=&dur=`로 곡을 바꿔 볼 수 있어요). live가 아니면 iTunes 요청도 가로채요.
-`dev/`의 `mock.js`는 Wallpaper Engine을 흉내 내는 개발용 파일이고 배경화면에는 들어가지 않아요. 미리보기 콘솔에서 `__mock.pause()` `__mock.play()` `__mock.next()` `__mock.stop()`으로 곡 상태를 바꿔 볼 수 있어요.
-
 ## 라이선스
 
 - 코드: MIT 라이선스([`LICENSE`](LICENSE)).
