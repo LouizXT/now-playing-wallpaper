@@ -9,8 +9,10 @@
   --u: min(1vh, 0.5625vw);          /* 16:9보다 좁은 화면에서는 폭에 맞춰 줄어든다 */
   --p: calc(var(--u) / 10.8);       /* 1920x1080 레퍼런스의 1px */
   --ls: 1;                          /* 가사 크기 배율 */
-  --cx: 0px;                        /* 카드를 가로 가운데로 옮길 거리(view.js가 계산) */
-  --serif: Georgia, "Wanted Sans Variable", "Malgun Gothic", serif;
+  --todo: 0.5;                      /* 안 부른 단어의 흰색 불투명도(사진 위에서는 0.62) */
+  --cx: 0px;                        /* 오른쪽 열을 가로 가운데로 옮길 거리(view.js가 계산) */
+  --m: 7.8125vw;                    /* 왼쪽 여백(1920에서 150px) */
+  --y0: calc(50vh - var(--p) * 540); /* 레퍼런스 화면의 위쪽 끝 */
 }
 
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1c1c1c; }
@@ -32,67 +34,46 @@ canvas { display: block; }
 }
 #photo .on { opacity: 1; visibility: visible; transition: opacity 1.5s ease; }
 #phDim { background: #000; z-index: 5; }        /* 사진 캔버스(z-index 1~2) 위 */
-/* 사진이 보이는 동안: 글자에 옅은 그림자, 카드는 조금 더 어둡게 */
-.hasphoto #clockDate, .hasphoto #clockTime, .hasphoto #clockAp, .hasphoto .ly { text-shadow: 0 0 10px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35); }
+/* 사진이 보이는 동안: 글자에 옅은 그림자 */
+.hasphoto #clockHm, .hasphoto #clockDate, .hasphoto #clockAp, .hasphoto #bigTime, .hasphoto #bigDate, .hasphoto .ly,
+.hasphoto #title, .hasphoto #artist, .hasphoto #tNow, .hasphoto #tTotal, .hasphoto #notice { text-shadow: 0 0 10px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35); }
 .hasphoto .ly.cur .w.act { text-shadow: none; }
+.hasphoto { --todo: 0.62; }
 .hasphoto .ly.rest i { box-shadow: 0 0 8px rgba(0, 0, 0, 0.4); }
-.hasphoto #cardBg { background: linear-gradient(135deg, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.46)); }
 
-/* ---------- 시계 ---------- */
-#clock { position: absolute; left: 0; right: 0;
-  top: calc(50vh - var(--p) * 446); text-align: center; }
-#clockShift {
-  transform-origin: 50% calc(var(--p) * 58);
-  transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.6s ease;
-  will-change: transform;
-}
-.idle #clockShift { transform: translate3d(0, calc(var(--p) * 388), 0) scale(1.7); }
-.noclock #clock { opacity: 0; }
-#clockPar { will-change: transform; }
-#clockDate {
-  font-family: var(--serif);
-  font-size: calc(var(--p) * 18); letter-spacing: 0.03em; font-weight: 700; line-height: calc(var(--p) * 18);
-  color: rgba(255, 255, 255, 0.6);
-}
-#clockTime {
-  position: relative; width: fit-content; margin: calc(var(--p) * 11) auto 0;
-  font-family: var(--serif); font-size: calc(var(--p) * 80); line-height: calc(var(--p) * 80);
-  color: rgba(255, 255, 255, 0.8); letter-spacing: -0.01em;
-}
-
-#clockAp {
-  position: absolute; right: 100%; bottom: calc(var(--p) * 10); margin-right: calc(var(--p) * 8); white-space: nowrap;
-  font-family: "Wanted Sans Variable", "Malgun Gothic", sans-serif; font-size: calc(var(--p) * 20); line-height: 1; letter-spacing: 0;
-  color: rgba(255, 255, 255, 0.6);
-}
+/* ---------- 시계: 평소엔 왼쪽 위, 음악이 없으면 화면 가운데 ---------- */
+#clock { position: absolute; left: var(--m); top: calc(var(--y0) + var(--p) * 92); white-space: nowrap; transition: opacity 0.6s ease; }
+#clockPar { will-change: transform; line-height: calc(var(--p) * 36); font-variant-numeric: tabular-nums; }
+#clockHm { font-size: calc(var(--p) * 30); font-weight: 700; color: #fff; }
+#clockAp { margin-right: calc(var(--p) * 8); font-size: calc(var(--p) * 20); font-weight: 600; color: rgba(255, 255, 255, 0.6); }
 #clockAp:empty { display: none; }
+#clockDate { margin-left: calc(var(--p) * 16); font-size: calc(var(--p) * 24); font-weight: 500; color: rgba(255, 255, 255, 0.6); }
+.idle #clock, .noclock #clock { opacity: 0; }
 
-/* ---------- 카드 ---------- */
-#card {
-  position: absolute; left: 9.0625vw; top: calc(50vh - var(--p) * 198);
-  width: calc(var(--p) * 612); height: calc(var(--p) * 203);
-}
-#cardShift { position: absolute; inset: 0; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.6s ease; will-change: transform; }
-.center #cardShift { transform: translate3d(var(--cx), 0, 0); }
-.idle #cardShift { opacity: 0; transition-delay: 0s; }
-#cardPar { position: absolute; inset: 0; will-change: transform; }
-#cardBg {
-  position: absolute; inset: 0; box-sizing: border-box;
-  border-radius: calc(var(--p) * 22);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.18));
-  border: 1px solid rgba(255, 255, 255, 0.16); border-top-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 calc(var(--p) * 18) calc(var(--p) * 48) rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
+#bigClock { position: absolute; left: 0; right: 0; top: calc(var(--y0) + var(--p) * 400); text-align: center; opacity: 0; transition: opacity 0.6s ease; }
+.idle #bigClock { opacity: 1; }
+.noclock #bigClock { opacity: 0; }
+#bigPar { will-change: transform; font-variant-numeric: tabular-nums; }
+#bigTime { position: relative; width: fit-content; margin: 0 auto; font-size: calc(var(--p) * 168); line-height: calc(var(--p) * 200); font-weight: 800; letter-spacing: -0.03em; color: #fff; }
+#bigAp { position: absolute; right: 100%; bottom: calc(var(--p) * 40); margin-right: calc(var(--p) * 14); white-space: nowrap; font-size: calc(var(--p) * 40); line-height: 1; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
+#bigAp:empty { display: none; }
+#bigDate { margin-top: calc(var(--p) * 8); font-size: calc(var(--p) * 34); line-height: calc(var(--p) * 44); font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+
+/* ---------- 오른쪽 열: 커버·LP·곡 정보·재생 바·막대 ---------- */
+#col { position: absolute; left: calc(100vw - var(--m) - var(--p) * 480); top: var(--y0); width: calc(var(--p) * 480); height: calc(var(--p) * 1080); }
+#colShift { position: absolute; inset: 0; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.6s ease; will-change: transform; }
+.center #colShift { transform: translate3d(var(--cx), 0, 0); }
+.idle #colShift { opacity: 0; }
+#colPar { position: absolute; inset: 0; will-change: transform; }
 #clPar { position: absolute; inset: 0; will-change: transform; }
 
 /* 커버 */
 #coverBox {
-  position: absolute; left: calc(var(--p) * 18); top: calc(var(--p) * -12);
-  width: calc(var(--p) * 226); height: calc(var(--p) * 226); box-sizing: border-box;
-  border-radius: calc(var(--p) * 16); overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  position: absolute; left: 0; top: calc(var(--p) * 248);
+  width: calc(var(--p) * 400); height: calc(var(--p) * 400); box-sizing: border-box;
+  border-radius: calc(var(--p) * 18); overflow: hidden;
   background: linear-gradient(145deg, #2a2a2d, #151517);
-  box-shadow: 0 calc(var(--p) * 14) calc(var(--p) * 30) rgba(0, 0, 0, 0.5);
+  box-shadow: 0 calc(var(--p) * 24) calc(var(--p) * 60) rgba(0, 0, 0, 0.45);
 }
 #cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 #coverNone { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.3); }
@@ -100,13 +81,14 @@ canvas { display: block; }
 .hascover #cover { display: block; }
 .hascover #coverNone { display: none; }
 
-/* LP판: 커버 뒤에서 오른쪽으로 나온다 */
+/* LP판: 커버 뒤에서 오른쪽으로 나온다. 멈추면 커버 뒤로 80 들어간다 */
 #lp {
-  position: absolute; left: calc(var(--p) * 123); top: calc(var(--p) * 1);
-  width: calc(var(--p) * 200); height: calc(var(--p) * 200);
+  position: absolute; left: calc(var(--p) * 150); top: calc(var(--p) * 262);
+  width: calc(var(--p) * 372); height: calc(var(--p) * 372); border-radius: 50%;
+  box-shadow: 0 calc(var(--p) * 18) calc(var(--p) * 44) rgba(0, 0, 0, 0.4);
   transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); will-change: transform;
 }
-.paused #lp { transform: translate3d(calc(var(--p) * -46), 0, 0); }
+.paused #lp { transform: translate3d(calc(var(--p) * -80), 0, 0); }
 #lpSpin { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
 #lpGroove { width: 100%; height: 100%; border-radius: 50%; }
 #lpLabel {
@@ -123,67 +105,61 @@ canvas { display: block; }
 }
 
 /* 글자 */
-#meta { position: absolute; left: calc(var(--p) * 348); top: 0; width: calc(var(--p) * 238); height: 100%; }
-#state, #title, #artist, #prog, #spec { position: absolute; left: 0; }
-#state {
-  top: calc(var(--p) * 16); height: calc(var(--p) * 16); display: flex; align-items: center; gap: calc(var(--p) * 6);
-  font-size: calc(var(--p) * 12); font-weight: 600; line-height: 1; color: rgba(255, 255, 255, 0.65);
-}
-#eq { display: flex; align-items: flex-end; gap: calc(var(--p) * 1.5); width: calc(var(--p) * 10); height: calc(var(--p) * 9); }
-#eq i { display: block; flex: 1; height: 100%; background: rgba(255, 255, 255, 0.8); border-radius: 1px; transform-origin: 50% 100%; transform: scaleY(0.3); }
-#title, #artist { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#title { top: calc(var(--p) * 41); font-size: calc(var(--p) * 26); font-weight: 700; line-height: calc(var(--p) * 32); }
-#artist { top: calc(var(--p) * 77); font-size: calc(var(--p) * 16); font-weight: 600; line-height: calc(var(--p) * 22); color: rgba(255, 255, 255, 0.78); }
-#prog {
-  top: calc(var(--p) * 136); width: 100%; height: calc(var(--p) * 14);
-  display: flex; align-items: center; gap: calc(var(--p) * 10);
-  font-size: calc(var(--p) * 11.5); line-height: 1; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.72);
-}
-#bar { flex: 1; height: calc(var(--p) * 3); border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-#barFill { display: block; width: 100%; height: 100%; background: #fff; border-radius: 2px; transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+#meta { position: absolute; inset: 0; }
+#title, #artist, #bar, #tNow, #tTotal, #spec { position: absolute; }
+#title, #artist { left: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#title { top: calc(var(--p) * 690); font-size: calc(var(--p) * 40); font-weight: 800; line-height: calc(var(--p) * 48); letter-spacing: -0.01em; }
+#artist { top: calc(var(--p) * 746); font-size: calc(var(--p) * 25); font-weight: 500; line-height: calc(var(--p) * 32); color: rgba(255, 255, 255, 0.7); }
+#bar { left: 0; top: calc(var(--p) * 810); width: 100%; height: calc(var(--p) * 5); border-radius: 9px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+#barFill { display: block; width: 100%; height: 100%; background: #fff; border-radius: 9px; transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+#tNow, #tTotal { top: calc(var(--p) * 828); font-size: calc(var(--p) * 19); line-height: calc(var(--p) * 24); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.7); }
+#tNow { left: 0; }
+#tTotal { right: 0; }
 .notime #tTotal { visibility: hidden; }
 .notime #bar { background: rgba(255, 255, 255, 0.1); }
-#spec { top: calc(var(--p) * 156); width: calc(var(--p) * 238); height: calc(var(--p) * 28); }
+#spec { left: 0; top: calc(var(--p) * 872); width: calc(var(--p) * 480); height: calc(var(--p) * 54); }
 
 #cover, #lpLabel, #meta { transition: opacity 0.28s ease; }
 .swap #cover, .swap #lpLabel, .swap #meta { opacity: 0; }
 .noartist #artist { visibility: hidden; }
 
 #notice {
-  position: absolute; left: 0; right: 0; top: calc(var(--p) * 218); text-align: center;
-  font-size: calc(var(--p) * 13); font-weight: 500; color: rgba(255, 255, 255, 0.6);
+  position: absolute; left: 0; width: 100%; top: calc(var(--p) * 950); text-align: center;
+  font-size: calc(var(--p) * 18); font-weight: 500; line-height: calc(var(--p) * 24); color: rgba(255, 255, 255, 0.7);
   opacity: 0; transition: opacity 0.8s ease;
 }
 #notice.show { opacity: 1; }
 
-/* ---------- 가사 ---------- */
-#lyrics, #lyricsInner { position: absolute; inset: 0; }
-#lyrics { transition: opacity 0.6s ease; }
+/* ---------- 가사: 왼쪽 정렬, 지금 줄이 크고 나머지는 52px로 작게 ---------- */
+#lyrics { position: absolute; left: var(--m); top: 0; height: 100%;
+  width: min(calc(100vw - var(--m) * 2 - var(--p) * 620), calc(var(--p) * 1150)); transition: opacity 0.6s ease; }
+#lyricsInner { position: absolute; inset: 0; will-change: transform; }
 .idle #lyrics, .nolyrics #lyrics { opacity: 0; }
 .ly {
-  position: absolute; left: 73vw; top: 0; width: 42vw; margin-left: -21vw;
-  text-align: center; font-weight: 700; line-height: 1.28;
+  position: absolute; left: 0; top: 0; width: 100%;
+  text-align: left; font-weight: 800; letter-spacing: -0.02em; line-height: 1.22;
   text-wrap: balance; overflow-wrap: break-word; word-break: keep-all;
-  transform-origin: 50% 50%;
+  transform-origin: 0 50%;
   opacity: 0; visibility: hidden;
   transition: transform 0.6s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.6s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 .ly.on { visibility: visible; will-change: transform, opacity; }
 .ly.snap { transition: none; }
-.ly.s0 { font-size: calc(var(--p) * 42 * var(--ls)); }
-.ly.s1 { font-size: calc(var(--p) * 36 * var(--ls)); }
-.ly.s2 { font-size: calc(var(--p) * 30 * var(--ls)); }
+.ly.s0 { font-size: calc(var(--p) * 88 * var(--ls)); }
+.ly.s1 { font-size: calc(var(--p) * 72 * var(--ls)); }
+.ly.s2 { font-size: calc(var(--p) * 58 * var(--ls)); }
+.ly.s3 { font-size: calc(var(--p) * 52 * var(--ls)); }   /* 싱크 없는 가사 */
 
 /* 단어 채움: 지금 부르는 줄에서만 */
-.ly.cur .w.todo { color: rgba(255, 255, 255, 0.62); }
+.ly.cur .w.todo { color: rgba(255, 255, 255, var(--todo)); }
 .ly.cur .w.act {
   --x: 0;
   color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(90deg,
     #fff calc(var(--x) * 1% + (var(--x) * 0.02 - 1) * 0.125em - 0.125em),
-    rgba(255, 255, 255, 0.62) calc(var(--x) * 1% + (var(--x) * 0.02 - 1) * 0.125em + 0.125em));
+    rgba(255, 255, 255, var(--todo)) calc(var(--x) * 1% + (var(--x) * 0.02 - 1) * 0.125em + 0.125em));
 }
 
 /* 간주 점 3개 */
-.ly.rest { display: flex; justify-content: center; align-items: center; gap: 0.36em; }
-.ly.rest i { display: block; width: 0.2em; height: 0.2em; border-radius: 50%; background: #fff; opacity: calc(0.28 + 0.72 * var(--f, 0)); }
+.ly.rest { display: flex; justify-content: flex-start; align-items: center; gap: 0.3em; }
+.ly.rest i { display: block; width: 0.26em; height: 0.26em; border-radius: 50%; background: #fff; opacity: calc(0.28 + 0.72 * var(--f, 0)); }

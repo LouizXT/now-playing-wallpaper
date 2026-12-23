@@ -1,4 +1,4 @@
-/* 화면: 가사(단어 채움·간주 점), 카드(곡 정보·재생 바·LP), 시계, 마우스 시차 */
+/* 화면: 가사(단어 채움·간주 점), 오른쪽 열(커버·LP·곡 정보·재생 바), 시계, 마우스 시차 */
 (function () {
   'use strict';
   var NP = window.NP = window.NP || {};
@@ -11,18 +11,20 @@
   var body = document.body;
 
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-  var YC = 424 - 540;                      // 현재 줄 중심의 화면 가운데 기준 위치(레퍼런스 px)
-  var SIZES = [42, 36, 30];                // 글자 크기 단계(레퍼런스 px)
-  var NEXT_PX = 23;                        // 다음 줄 글자 크기
-  var GAP = 10.4;                          // 줄 사이 간격(레퍼런스 px). 한 줄짜리 현재 줄과 다음 줄 중심 간격이 52px이 된다
+  var YC = 470 - 540;                      // 현재 줄 중심의 화면 가운데 기준 위치(레퍼런스 px)
+  var SIZES = [88, 72, 58];                // 글자 크기 단계(레퍼런스 px). 두 줄을 넘으면 한 단계씩 낮춘다
+  var NEXT_PX = 52;                        // 지금 줄이 아닌 줄이 보이는 글자 크기
+  var PLAIN_PX = 52;                       // 싱크 없는 가사 글자 크기(s3 클래스)
+  var PLAIN_N = 7;                         // 싱크 없는 가사가 한 번에 보이는 줄 수
+  var GAP_CUR = 46, GAP_REST = 34;         // 줄 사이 간격(레퍼런스 px): 지금 줄 둘레 / 나머지
+  var TOP_LIMIT = 170, BOTTOM_LIMIT = 980; // 이 밖으로 나가는 줄은 숨긴다(시계와 겹침·화면 밖)
   var INTERLUDE = 6;                       // 이보다 길게 비면 간주 점을 보인다
 
   /* ---------- 초기화 ---------- */
 
   V.init = function () {
-    ['lyricsInner', 'notice', 'clockDate', 'clockHm', 'clockAp', 'clockPar', 'cardPar', 'clPar', 'lpSpin', 'lpGroove', 'lpLabel', 'cover', 'title', 'artist',
-      'stateText', 'eq', 'tNow', 'tTotal', 'barFill', 'spec', 'card'].forEach(function (id) { el[id] = $(id); });
-    el.eqBars = el.eq.getElementsByTagName('i');
+    ['lyricsInner', 'notice', 'clockDate', 'clockHm', 'clockAp', 'clockPar', 'bigHm', 'bigAp', 'bigDate', 'bigPar', 'colPar', 'clPar', 'lpSpin', 'lpGroove', 'lpLabel',
+      'cover', 'title', 'artist', 'tNow', 'tTotal', 'barFill', 'spec'].forEach(function (id) { el[id] = $(id); });
     drawGrooves();
     window.addEventListener('resize', onResize);
     window.addEventListener('mousemove', onMouse);
@@ -34,7 +36,9 @@
   function onResize() {
     W = window.innerWidth; Hh = window.innerHeight;
     p = Math.min(Hh, W * 0.5625) / 1080;
-    var cardCenter = W * 0.090625 + 306 * p;
+    // 가운데로 모을 때: 커버(400)와 LP(522까지)를 눈으로 균형 맞춰 열 왼쪽에서 255 지점을 화면 가운데에 둔다
+    var colLeft = W - W * 0.078125 - 480 * p;
+    var cardCenter = colLeft + 255 * p;
     document.documentElement.style.setProperty('--cx', (W / 2 - cardCenter).toFixed(1) + 'px');
     NP.spectrum.resize(p);
     remeasure();
@@ -52,7 +56,7 @@
     if (kChanged && curSlot) curSlot.done = -2;
   };
 
-  /* 가사가 없거나 끄면 카드가 가로 가운데로 간다. 불러오는 중에는 움직이지 않는다 */
+  /* 가사가 없거나 끄면 오른쪽 열이 가로 가운데로 간다. 불러오는 중에는 움직이지 않는다 */
   var lyricStatus = 'idle';
   function updateLayoutClasses() {
     var noLyr = !opts.showlyrics;
@@ -64,33 +68,33 @@
   /* ---------- LP 홈(한 번만 그린다) ---------- */
 
   function drawGrooves() {
-    var c = el.lpGroove, x = c.getContext('2d'), S = c.width, R = S / 2;
+    var c = el.lpGroove, x = c.getContext('2d'), S = c.width, R = S / 2, k = S / 380;   // k: 380px 기준 선 굵기 배율
     var g = x.createRadialGradient(R, R, 0, R, R, R);
     g.addColorStop(0, '#16161a'); g.addColorStop(1, '#0b0b0d');
     x.fillStyle = g; x.beginPath(); x.arc(R, R, R, 0, Math.PI * 2); x.fill();
     var seed = 7;
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     // 홈: 가는 동심원. 돌아가는 게 보이도록 호마다 밝기가 조금씩 다르다
-    for (var r = R * 0.40; r < R * 0.97; r += 1.6) {
+    for (var r = R * 0.40; r < R * 0.97; r += 3.2 * k) {
       var a = rnd() * Math.PI * 2;
       var segs = 1 + Math.floor(rnd() * 3);
       for (var s = 0; s < segs; s++) {
         var len = Math.PI * (0.5 + rnd() * 1.2);
         x.strokeStyle = 'rgba(255,255,255,' + (0.025 + rnd() * 0.06).toFixed(3) + ')';
-        x.lineWidth = 0.8;
+        x.lineWidth = 1.5 * k;
         x.beginPath(); x.arc(R, R, r, a, a + len); x.stroke();
         a += len + rnd() * 0.8;
       }
     }
     // 곡 사이 넓은 홈, 바깥 테두리
     [0.62, 0.78, 0.88].forEach(function (f) {
-      x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 2.4;
+      x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 4.6 * k;
       x.beginPath(); x.arc(R, R, R * f, 0, Math.PI * 2); x.stroke();
     });
-    x.strokeStyle = 'rgba(255,255,255,0.10)'; x.lineWidth = 2;
-    x.beginPath(); x.arc(R, R, R - 1, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,0.10)'; x.lineWidth = 3.8 * k;
+    x.beginPath(); x.arc(R, R, R - 2 * k, 0, Math.PI * 2); x.stroke();
     // 라벨 둘레와 가운데 구멍
-    x.strokeStyle = 'rgba(0,0,0,0.7)'; x.lineWidth = 3;
+    x.strokeStyle = 'rgba(0,0,0,0.7)'; x.lineWidth = 5.7 * k;
     x.beginPath(); x.arc(R, R, R * 0.36, 0, Math.PI * 2); x.stroke();
     x.fillStyle = '#0a0a0b'; x.beginPath(); x.arc(R, R, R * 0.03, 0, Math.PI * 2); x.fill();
   }
@@ -178,30 +182,34 @@
     remeasure();
   };
 
-  var SIZE_CLASSES = ['s0', 's1', 's2'];
+  var SIZE_CLASSES = ['s0', 's1', 's2', 's3'];
 
   function setSize(s, k) {
     s.size = k;
-    s.el.className = s.el.className.replace(/\bs[012]\b/, SIZE_CLASSES[k]);
+    s.el.className = s.el.className.replace(/\bs[0-3]\b/, SIZE_CLASSES[k]);
   }
 
-  // 줄 높이를 미리 잰다. 두 줄을 넘으면 글자 크기를 한 단계씩 낮춘다.
+  // 줄 높이를 미리 잰다. 싱크 가사는 두 줄을 넘으면 글자 크기를 한 단계씩 낮춘다(줄바꿈은 지금 줄 크기로 정하고, 다른 줄은 같은 모양으로 줄여 보인다).
   function remeasure() {
     if (!slots.length) return;
     var n = slots.length, i;
-    for (i = 0; i < n; i++) setSize(slots[i], 0);
-    for (var pass = 0; pass < 3; pass++) {
-      var again = false;
-      for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
-      if (pass === 2) break;
-      var lh = SIZES[pass] * opts.lyricsize * p * 1.28;
-      for (i = 0; i < n; i++) {
-        var s = slots[i];
-        if (s.size === pass && s.h > lh * 2.4) { setSize(s, pass + 1); again = true; }
+    if (lyr.kind === 'plain') {
+      for (i = 0; i < n; i++) { setSize(slots[i], 3); slots[i].h = slots[i].el.offsetHeight; }
+    } else {
+      for (i = 0; i < n; i++) setSize(slots[i], 0);
+      for (var pass = 0; pass < 3; pass++) {
+        var again = false;
+        for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
+        if (pass === 2) break;
+        var lh = SIZES[pass] * opts.lyricsize * p * 1.22;
+        for (i = 0; i < n; i++) {
+          var s = slots[i];
+          if (s.size === pass && s.h > lh * 2.4) { setSize(s, pass + 1); again = true; }
+        }
+        if (!again) break;
       }
-      if (!again) break;
+      for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
     }
-    for (i = 0; i < n; i++) slots[i].h = slots[i].el.offsetHeight;
     for (i = 0; i < n; i++) { onFlag[i] = 0; slots[i].el.classList.remove('on', 'cur'); }
     var c = curIdx, st = curStart;
     curIdx = -2; curStart = -1; curSlot = null;
@@ -209,25 +217,29 @@
     else if (lyr.kind === 'plain' && st >= 0) placePlain(st);
   }
 
-  var ctr = new Float64Array(8);
-  var OPA = [0, 1, 0.5, 0];                // 오프셋 -1..2
+  var ctr = new Float64Array(12);
+  var OPA = [0.16, 1, 0.42, 0.24, 0.11];   // 오프셋 -1..3
 
   function yCenter() { return Hh / 2 + YC * p; }
-  function scaleOf(s) { return NEXT_PX * opts.lyricsize / SIZES[s.size] ; }
+  function scaleOf(s) { return NEXT_PX / SIZES[s.size]; }          // 글자 크기 배율(lyricsize)은 양쪽에 같이 곱해지니 빠진다
+  // 화면 위(시계 자리)나 아래 밖으로 나가는 줄인가
+  function offscreen(center, h) {
+    return center - h / 2 < Hh / 2 + (TOP_LIMIT - 540) * p || center + h / 2 > Hh / 2 + (BOTTOM_LIMIT - 540) * p;
+  }
 
   function placeSynced(c) {
     curIdx = c;
-    var n = slots.length, gap = GAP * p, k;
-    var hv = SIZES[0] * opts.lyricsize * p * 1.28;
+    var n = slots.length, k;
+    var hv = SIZES[0] * opts.lyricsize * p * 1.22;
     function hs(kk) {
       var idx = c + kk;
       if (kk === 0) return idx < 0 ? hv : slots[idx].h;
       return (idx < 0 || idx >= n) ? 0 : slots[idx].h * scaleOf(slots[idx]);
     }
-    // ctr[kk + 1], kk = -1..2
+    // ctr[kk + 1], kk = -1..3
     ctr[1] = yCenter();
-    for (k = 1; k <= 2; k++) ctr[k + 1] = ctr[k] + hs(k - 1) / 2 + gap + hs(k) / 2;
-    ctr[0] = ctr[1] - hs(0) / 2 - gap - hs(-1) / 2;
+    for (k = 1; k <= 3; k++) ctr[k + 1] = ctr[k] + hs(k - 1) / 2 + (k === 1 ? GAP_CUR : GAP_REST) * p + hs(k) / 2;
+    ctr[0] = ctr[1] - hs(0) / 2 - GAP_CUR * p - hs(-1) / 2;
     var prevCur = curSlot;
     curSlot = (c >= 0 && c < n) ? slots[c] : null;
     if (prevCur && prevCur !== curSlot) prevCur.el.classList.remove('cur');
@@ -235,29 +247,36 @@
       curSlot.el.classList.add('cur');
       curSlot.done = -2; curSlot.act = -2; curSlot.x = -1;
     }
-    applyWindow(c - 1, 4, function (kk) { return ctr[kk]; },
-      function (kk, s) { return kk === 1 ? 1 : scaleOf(s); }, function (kk, s) { return s.kind === 'blank' ? 0 : OPA[kk]; });
+    applyWindow(c - 1, 5, function (kk) { return ctr[kk]; },
+      function (kk, s) { return kk === 1 ? 1 : scaleOf(s); },
+      function (kk, s) {
+        if (s.kind === 'blank') return 0;
+        if (kk !== 1 && offscreen(ctr[kk], s.h * scaleOf(s))) return 0;
+        return OPA[kk];
+      });
   }
 
+  // 싱크 없는 가사: 52px로 PLAIN_N줄, 세로 가운데
   function placePlain(st) {
     curStart = st;
-    var n = slots.length, gap = 8 * p, k, i, sc = 0.6 * opts.lyricsize;
+    var n = slots.length, gap = 12 * p, k, i;
     var total = 0, cnt = 0;
-    for (i = st; i < st + 5 && i < n; i++) { total += slots[i].h * sc; cnt++; }
+    for (i = st; i < st + PLAIN_N && i < n; i++) { total += slots[i].h; cnt++; }
     total += gap * Math.max(0, cnt - 1);
-    var y = yCenter() - total / 2;
-    for (k = 0; k < 5; k++) {
+    var y = Hh / 2 - total / 2;
+    for (k = 0; k < PLAIN_N; k++) {
       i = st + k;
-      var hh = i < n ? slots[i].h * sc : 0;
+      var hh = i < n ? slots[i].h : 0;
       ctr[k + 1] = y + hh / 2;
       y += hh + gap;
     }
-    var h0 = (st - 1 >= 0) ? slots[st - 1].h * sc : 0;
-    ctr[0] = ctr[1] - (slots[Math.min(st, n - 1)].h * sc) / 2 - gap - h0 / 2;
-    var h5 = (st + 5 < n) ? slots[st + 5].h * sc : 0;
-    var last = Math.min(st + 4, n - 1);
-    ctr[6] = ctr[5] + (slots[last].h * sc) / 2 + gap + h5 / 2;
-    applyWindow(st - 1, 7, function (kk) { return ctr[kk]; }, function () { return sc; }, function (kk) { return (kk === 0 || kk === 6) ? 0 : 0.78; });
+    var h0 = (st - 1 >= 0) ? slots[st - 1].h : 0;
+    ctr[0] = ctr[1] - slots[Math.min(st, n - 1)].h / 2 - gap - h0 / 2;
+    var hN = (st + PLAIN_N < n) ? slots[st + PLAIN_N].h : 0;
+    var last = Math.min(st + PLAIN_N - 1, n - 1);
+    ctr[PLAIN_N + 1] = ctr[PLAIN_N] + slots[last].h / 2 + gap + hN / 2;
+    applyWindow(st - 1, PLAIN_N + 2, function (kk) { return ctr[kk]; }, function () { return 1; },
+      function (kk, s) { return (kk === 0 || kk === PLAIN_N + 1 || offscreen(ctr[kk], s.h)) ? 0 : 0.78; });
   }
 
   var snapList = [];
@@ -349,12 +368,12 @@
       }
     } else if (lyr.kind === 'plain') {
       var st = 0;
-      if (duration > 0 && lyr.n > 5) st = Math.max(0, Math.min(lyr.n - 5, Math.round(pos / duration * (lyr.n - 5))));
+      if (duration > 0 && lyr.n > PLAIN_N) st = Math.max(0, Math.min(lyr.n - PLAIN_N, Math.round(pos / duration * (lyr.n - PLAIN_N))));
       if (st !== curStart) placePlain(st);
     }
   };
 
-  /* ---------- 안내 문구(카드 아래) ---------- */
+  /* ---------- 안내 문구(막대 아래) ---------- */
 
   function showNotice(text) {
     if (!opts.showlyrics) return;
@@ -369,7 +388,7 @@
     el.notice.classList.remove('show');
   }
 
-  /* ---------- 재생 시간·바·LP·막대 아이콘 ---------- */
+  /* ---------- 재생 시간·바·LP ---------- */
 
   function pad(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -406,22 +425,11 @@
     return spin !== 0;
   };
 
-  var lastEq = '';
-  V.setEq = function (eq, playing) {
-    var a = playing ? eq : [0, 0, 0], key = '';
-    var v = [];
-    for (var i = 0; i < 3; i++) { var q = Math.round((0.28 + 0.72 * clamp01(a[i] * 1.2)) * 20) / 20; v.push(q); key += q + ','; }
-    if (key === lastEq) return;
-    lastEq = key;
-    for (i = 0; i < 3; i++) el.eqBars[i].style.transform = 'scaleY(' + v[i] + ')';
-  };
-
   var lastPlaying = null;
   V.setPlaying = function (playing) {
     if (playing === lastPlaying) return;
     lastPlaying = playing;
     body.classList.toggle('paused', !playing);
-    el.stateText.textContent = playing ? '재생 중' : '일시정지';
   };
 
   /* ---------- 곡 정보 ---------- */
@@ -432,7 +440,7 @@
 
   V.bindMedia = function (m) { media = m; };
 
-  // 카드에 보일 가수: 애플 뮤직의 "가수 — 앨범", 유튜브 "- Topic" 꼬리를 뗀다
+  // 화면에 보일 가수: 애플 뮤직의 "가수 — 앨범", 유튜브 "- Topic" 꼬리를 뗀다
   function shownArtist(s) { return NP.lyrics.displayArtist(s.artist, s.album); }
 
   V.refreshInfo = function () {
@@ -475,9 +483,9 @@
     if (opts.clock24h) time = pad(h) + ':' + pad(m);
     else { ap = h < 12 ? '오전' : '오후'; time = ((h % 12) || 12) + ':' + pad(m); }
     var date = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WEEK[d.getDay()] + '요일';
-    if (el.clockHm.textContent !== time) el.clockHm.textContent = time;
-    if (el.clockAp.textContent !== ap) el.clockAp.textContent = ap;
-    if (el.clockDate.textContent !== date) el.clockDate.textContent = date;
+    if (el.clockHm.textContent !== time) { el.clockHm.textContent = time; el.bigHm.textContent = time; }
+    if (el.clockAp.textContent !== ap) { el.clockAp.textContent = ap; el.bigAp.textContent = ap; }
+    if (el.clockDate.textContent !== date) { el.clockDate.textContent = date; el.bigDate.textContent = date; }
     if (clockTimer) clearTimeout(clockTimer);
     clockTimer = setTimeout(V.updateClock, 60000 - (Date.now() % 60000) + 50);
   };
@@ -505,17 +513,18 @@
     node.style.transform = 'translate3d(' + (par.lx * k * u).toFixed(2) + 'px,' + (par.ly * k * u).toFixed(2) + 'px,0)';
   }
 
-  // 카드 .5u, 커버·LP는 카드보다 .25u 더, 가사 .8u, 시계 .3u. 커서 반대쪽, 지수 스무딩
+  // 가사 .5u, 오른쪽 열 .5u, 커버·LP는 열보다 .25u 더, 시계 .3u. 커서 반대쪽, 지수 스무딩
   V.parallax = function (elapsed) {
     var tx = 0, ty = 0;
     if (opts.mousereactive) { tx = -(mouse.x - 0.5) * 2; ty = -(mouse.y - 0.5) * 2; }
     var k = 1 - Math.exp(-4 * elapsed);
     if (Math.abs(tx - par.lx) <= 0.002 && Math.abs(ty - par.ly) <= 0.002) return false;
     par.lx += (tx - par.lx) * k; par.ly += (ty - par.ly) * k;
-    shift(el.lyricsInner, 0.8);
-    shift(el.cardPar, 0.5);
+    shift(el.lyricsInner, 0.5);
+    shift(el.colPar, 0.5);
     shift(el.clPar, 0.25);
     shift(el.clockPar, 0.3);
+    shift(el.bigPar, 0.3);
     return true;
   };
 

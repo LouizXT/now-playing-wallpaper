@@ -1,4 +1,4 @@
-/* 배경: 앨범 커버를 강하게 흐려 텍스처로 올리고, 어두운 천이 세로로 접힌 듯 휘게 그린다(WebGL2) */
+/* 배경: 앨범 커버를 강하게 흐려 텍스처로 올리고, 큰 규모의 느린 도메인 워프로 색이 부드럽게 번지게 그린다(WebGL2) */
 (function () {
   'use strict';
   var NP = window.NP = window.NP || {};
@@ -23,27 +23,22 @@
     '  vec2 uv = frag / res;\n' +
     '  float asp = res.x / res.y;\n' +
     '  vec2 p = vec2(uv.x * asp, 1.0 - uv.y);\n' +
-    '  vec2 dr = vec2(cos(t * 6.2831853 / 144.0), sin(t * 6.2831853 / 180.0));\n' +
     '  vec2 md = (uv - mouse) * vec2(asp, 1.0);\n' +
     '  float mg = exp(-dot(md, md) * 3.0) * mact;\n' +
-    // 가로로 촘촘하고 세로로 긴 주름
-    '  float n0 = noise(vec2(p.x * 0.9 + 7.0, p.y * 0.8 - dr.x * 0.4));\n' +
-    '  float n1 = noise(vec2(p.x * 3.4 + dr.x * 1.3 + (n0 - 0.5) * 1.2, p.y * 0.55 + dr.y * 0.7));\n' +
-    '  float n2 = noise(vec2(p.x * 1.3 - dr.y, p.y * 0.5 + 3.1 + dr.x * 0.6));\n' +
-    '  float n3 = noise(vec2(p.x * 8.0 + dr.y * 1.6, p.y * 1.1 - dr.x * 0.9));\n' +
+    // 크고 느린 도메인 워프: 낮은 주파수 노이즈로 한 번, 그 결과로 또 한 번 흔든다
+    '  vec2 a = p * 0.85 + vec2(t * 0.011, t * 0.007);\n' +
+    '  vec2 w1 = vec2(noise(a), noise(a + vec2(5.2, 1.3)));\n' +
+    '  vec2 b = p * 1.35 + w1 * 1.6 + vec2(-t * 0.009, t * 0.013);\n' +
+    '  vec2 w2 = vec2(noise(b + vec2(1.7, 9.2)), noise(b + vec2(8.3, 2.8)));\n' +
     '  vec2 q = vec2(uv.x, 1.0 - uv.y);\n' +
-    '  q.x += (n1 - 0.5) * 0.10 + (n2 - 0.5) * 0.20 + (n3 - 0.5) * 0.03 - md.x * 0.05 * mg;\n' +
-    '  q.y += (n2 - 0.5) * 0.14 - md.y * 0.05 * mg;\n' +
+    '  q = vec2(0.5, 0.4) + (q - 0.5) * 0.85 + (w1 - 0.5) * 0.36 + (w2 - 0.5) * 0.2 - md * 0.05 * mg;\n' +
     '  vec3 c = mix(texture(tA, q).rgb, texture(tB, q).rgb, fade);\n' +
     '  float l = dot(c, vec3(0.299, 0.587, 0.114));\n' +
-    '  float ra = 2.0 * n1 - 1.0;\n' +
-    '  float ridge = 1.0 - sqrt(ra * ra + 0.12) * 1.1;\n' +
-    '  ridge = clamp(ridge, 0.0, 1.0);\n' +
-    '  float shade = 0.78 + 0.34 * ridge * ridge + 1.7 * (n2 - 0.5) + 0.9 * (n0 - 0.5) + 0.16 * (n3 - 0.5);\n' +
-    '  float lt = (0.075 + 0.17 * pow(l, 0.8)) * max(shade, 0.35);\n' +
-    '  lt = lt / pow(1.0 + pow(lt / 0.24, 4.0), 0.25);\n' +
-    '  lt *= (1.0 + 0.08 * bass) * bright;\n' +
-    '  vec3 col = mix(vec3(lt), c * lt / max(l, 0.04), 0.75 * smoothstep(0.0, 0.1, l));\n' +
+    '  c = max(mix(vec3(l), c, 1.2), 0.0);\n' +                         // 채도 1.2배
+    '  float lt = (0.065 + 0.15 * pow(l, 0.8)) * (1.0 + 0.08 * bass) * bright;\n' +
+    '  lt = lt / pow(1.0 + pow(lt / 0.27, 4.0), 0.25);\n' +             // 밝기 상한: 흰 커버·밝은 설정에서도 가사가 읽힌다
+    '  vec3 col = c * lt / max(l, 0.04);\n' +
+    '  col *= min(1.0, 0.5 / max(max(col.r, max(col.g, col.b)), 0.001));\n' +   // 한 채널만 튀는 것 방지
     '  col *= 1.0 - 0.18 * smoothstep(0.45, 1.15, length((uv - 0.5) * vec2(1.0, 1.25)));\n' +
     '  col += vec3(0.03) * mg;\n' +
     '  col += (hash(frag) + hash(frag + 17.31) - 1.0) / 255.0;\n' +
@@ -103,7 +98,7 @@
     var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     var side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2;
     if ('filter' in x) {
-      x.filter = 'blur(5px)';
+      x.filter = 'blur(6px)';
       x.drawImage(img, sx, sy, side, side, -12, -12, TEX + 24, TEX + 24);
       x.filter = 'none';
     } else {

@@ -1,9 +1,9 @@
-/* 소리: 자동 게인 + 스무딩, 카드 안의 막대 40개(저음이 왼쪽) */
+/* 소리: 자동 게인 + 스무딩, 오른쪽 열 아래의 막대 48개(저음이 왼쪽) */
 (function () {
   'use strict';
   var NP = window.NP = window.NP || {};
 
-  var BARS = 40, GROUPS = 6, MAX_H = 28, BAR_W = 3;
+  var BARS = 48, GROUPS = 6, MAX_H = 54, BAR_W = 6, WIDTH = 480;
   var audio = new Float32Array(128);
   var levels = new Float32Array(BARS);
   var peak = 0.001, audioAge = 0;
@@ -11,14 +11,14 @@
   var styles = [];
   for (var g = 0; g < GROUPS; g++) styles.push('rgba(255,255,255,' + (0.45 + 0.5 * g / (GROUPS - 1)).toFixed(3) + ')');
 
-  var S = NP.spectrum = { bass: 0, eq: [0, 0, 0] };
+  var S = NP.spectrum = { bass: 0 };
 
   S.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); };
 
-  // 화면 크기가 바뀔 때: 카드 안 폭(레퍼런스 238px)을 화면 배율에 맞춘다
+  // 화면 크기가 바뀔 때: 열 폭(레퍼런스 480px)을 화면 배율에 맞춘다
   S.resize = function (pxScale) {
     scale = pxScale;
-    cw = Math.max(40, Math.round(238 * scale));
+    cw = Math.max(48, Math.round(WIDTH * scale));
     ch = Math.max(8, Math.round(MAX_H * scale));
     cv.width = cw; cv.height = ch;
     dirty = true;
@@ -36,7 +36,7 @@
 
   function draw() {
     ctx.clearRect(0, 0, cw, ch);
-    var pitch = cw / BARS, bw = Math.max(2, Math.round(BAR_W * scale)), minH = Math.max(2, Math.round(2 * scale));
+    var pitch = cw / BARS, bw = Math.max(2, Math.round(BAR_W * scale)), minH = Math.max(2, Math.round(4 * scale));
     var r = bw / 2;
     for (var g = 0; g < GROUPS; g++) {
       ctx.beginPath();
@@ -73,12 +73,9 @@
       if (Math.abs(d) * ch < 0.4) { if (levels[i] !== tgt) { levels[i] = tgt; moving = true; } }
       else { levels[i] += d * (d > 0 ? rise : fall); moving = true; }
     }
-    var e0 = 0, e1 = 0, e2 = 0;
-    for (i = 0; i < 6; i++) e0 += levels[i];
-    for (i = 14; i < 22; i++) e1 += levels[i];
-    for (i = 30; i < 40; i++) e2 += levels[i];
-    S.eq[0] = e0 / 6; S.eq[1] = e1 / 8; S.eq[2] = e2 / 10;
-    S.bass = input.reactive ? e0 / 6 : 0;
+    var e0 = 0;
+    for (i = 0; i < 7; i++) e0 += levels[i];       // 저음 7개 막대의 평균
+    S.bass = input.reactive ? e0 / 7 : 0;
     if (moving || dirty) { dirty = false; draw(); }
     return moving;
   };

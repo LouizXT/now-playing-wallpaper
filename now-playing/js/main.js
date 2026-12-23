@@ -240,7 +240,6 @@
       view.setPlaying(playing || idle);
       specInput.elapsed = el; specInput.reactive = settings.audioreactive; specInput.sensitivity = settings.sensitivity;
       var barsMoving = spectrum.frame(specInput);
-      view.setEq(spectrum.eq, playing);
       var vinyl = view.tickVinyl(el, playing);
       var par = view.parallax(el);
       uiMoving = barsMoving || vinyl || par;

@@ -21,7 +21,7 @@
   var LONG = scene === 'long';
   var DUR = parseFloat(q.get('dur') || '214');
   var TRACKS = [
-    { title: LONG ? '아주 길고 길고 또 길어서 카드에는 도저히 다 들어가지 않는 노래의 제목 (Extended Mix)' : 'Lantern Hour',
+    { title: LONG ? '아주 길고 길고 또 길어서 화면에는 도저히 다 들어가지 않는 노래의 제목 (Extended Mix)' : 'Lantern Hour',
       artist: LONG ? 'The Extraordinarily Long Named Orchestra 및 이름이 아주 긴 가수들' : '파도와 등대 및 Paper Boats', album: 'Lantern Hour' },
     { title: '밤바다 산책', artist: '하늘색 정거장', album: '정거장' },
   ];
