@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Now Playing</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="photo"><canvas id="phA" width="1" height="1"></canvas><canvas id="phB" width="1" height="1"></canvas><div id="phDim"></div></div>
+<div id="stage">
+  <div id="clock"><div id="clockShift"><div id="clockPar"><div id="clockDate"></div><div id="clockTime"><span id="clockAp"></span><span id="clockHm"></span></div></div></div></div>
+  <div id="lyrics"><div id="lyricsInner"></div></div>
+  <div id="card"><div id="cardShift"><div id="cardPar">
+    <div id="cardBg"></div>
+    <div id="clPar">
+      <div id="lp"><div id="lpSpin"><canvas id="lpGroove" width="400" height="400"></canvas><img id="lpLabel" alt=""></div><div id="lpShine"></div></div>
+      <div id="coverBox"><img id="cover" alt=""><div id="coverNone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6.2l9-1.7v11.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.8" cy="17.6" rx="2.6" ry="2.1" fill="currentColor"/><ellipse cx="15.8" cy="15.9" rx="2.6" ry="2.1" fill="currentColor"/></svg></div></div>
+    </div>
+    <div id="meta">
+      <div id="state"><span id="eq"><i></i><i></i><i></i></span><span id="stateText">재생 중</span></div>
+      <div id="title"></div>
+      <div id="artist"></div>
+      <div id="prog"><span id="tNow">0:00</span><span id="bar"><span id="barFill"></span></span><span id="tTotal"></span></div>
+      <canvas id="spec"></canvas>
+    </div>
+    <div id="notice"></div>
+  </div></div></div>
+</div>
+<script src="js/lyrics.js"></script>
+<script src="js/media.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/spectrum.js"></script>
+<script src="js/view.js"></script>
+<script src="js/photo.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
