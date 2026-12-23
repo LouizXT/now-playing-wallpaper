@@ -13,7 +13,7 @@
 "mousereactive": { "order": 123, "text": "마우스 반응", "type": "bool", "value": true },
 "vinylspin": { "order": 124, "text": "LP판 돌리기", "type": "bool", "value": true },
 "title_color": { "order": 130, "text": "배경", "type": "title", "value": "" },
-"bgmode": { "options": [ { "label": "앨범 커버 색", "value": "cover" }, { "label": "내 사진", "value": "photo" }, { "label": "사진 폴더(슬라이드쇼)", "value": "folder" } ], "order": 131, "text": "배경 종류", "type": "combo", "value": "cover" },
+"bgmode": { "options": [ { "label": "앨범 커버 색", "value": "cover" }, { "label": "내 사진", "value": "photo" }, { "label": "사진 폴더", "value": "folder" } ], "order": 131, "text": "배경 종류", "type": "combo", "value": "cover" },
 "bgphoto": { "condition": "bgmode.value == 'photo'", "fileType": "image", "order": 132, "text": "사진 고르기", "type": "file", "value": "" },
 "bgfolder": { "condition": "bgmode.value == 'folder'", "fileType": "image", "mode": "ondemand", "order": 133, "text": "폴더 고르기", "type": "directory", "value": "" },
 "bginterval": { "condition": "bgmode.value == 'folder'", "fraction": false, "max": 120, "min": 1, "order": 134, "text": "사진 바꾸는 간격(분)", "type": "slider", "value": 10 },
