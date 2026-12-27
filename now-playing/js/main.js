@@ -91,6 +91,14 @@
 
   /* ---------- 상태 반영 ---------- */
 
+  // 루프 박자: 멈춰 있을 때는 타이머로 쉬고, 상태가 바뀌면 wake()로 바로 깨운다(frame은 아래의 함수 선언)
+  var pace = NP.pace.create({
+    requestFrame: function (fn) { window.requestAnimationFrame(fn); },
+    setTimeout: function (fn, ms) { return window.setTimeout(fn, ms); },
+    clearTimeout: function (id) { window.clearTimeout(id); },
+    step: frame
+  });
+
   var paused = false;
   var idle = true;
 
@@ -127,6 +135,7 @@
       updateBackground();
       view.refreshInfo();
     }
+    pace.wake();
   });
   view.bindMedia(media);
 
@@ -172,9 +181,11 @@
       updateBackground();
       updateMode();
       photo.apply({ mode: settings.bgmode, photo: settings.bgphoto, folder: settings.bgfolder, interval: settings.bginterval, dim: settings.bgdim, blur: settings.bgblur });
+      pace.wake();
     },
     applyGeneralProperties: function (p) {
       if (p.fps) settings.fps = p.fps;
+      pace.wake();
     },
     setPaused: function (isPaused) {
       paused = !!isPaused;
@@ -185,6 +196,7 @@
       } else {
         view.updateClock();           // 재개 시 시계를 바로 맞춘다
         lastUi = lastBg = performance.now() / 1000;
+        pace.wake();
       }
     }
   };
@@ -214,16 +226,21 @@
   var bgInput = { now: 0, elapsed: 0, bass: 0, bright: 1, mouseActive: false, mouseX: 0.5, mouseY: 0.5 };
   var specInput = { elapsed: 0, reactive: true, sensitivity: 1 };
 
+  // 내 사진이 화면을 덮으면 scene.frame을 부르지 않아 fade가 진행되지 않는다. 그때의 scene.active는 움직임으로 치지 않는다
+  function bgFading() { return scene.active && !photo.covering(); }
+
+  // 한 번의 일. 다음 일까지 기다려도 되는 시간(초)을 돌려준다(0이면 다음 프레임에 바로)
   function frame() {
-    window.requestAnimationFrame(frame);
     var now = performance.now() / 1000;
     var dt = Math.min(now - last, 1);
     last = now;
     var playing = media.state.playing && !idle;
     // UI는 재생 중이거나 움직이는 것이 있으면 min(fps, 60), 아니면 12fps. 배경은 최대 30fps(멈춰 있으면 12fps)
     var smooth = playing || uiMoving;
+    // 멈춰 있으면 UI 틱과 배경 틱을 같은 프레임에 맞춘다(따로 떨어지면 12fps가 아니라 24fps로 그려진다)
+    if (!playing && !uiMoving && !bgFading()) accBg = accUi;
     var uiFps = smooth ? Math.min(settings.fps, 60) : Math.min(settings.fps, 12);
-    var bgFps = (playing || uiMoving || scene.active) ? Math.min(settings.fps, 30) : Math.min(settings.fps, 12);
+    var bgFps = (playing || uiMoving || bgFading()) ? Math.min(settings.fps, 30) : Math.min(settings.fps, 12);
 
     accUi += dt;
     if (accUi >= 1 / uiFps) {
@@ -259,6 +276,9 @@
       if (!photo.covering()) scene.frame(bgInput);
     }
     photo.tick();
+    // 이번 틱에서 바뀐 값으로 다시 판단한다: 멈춰 있으면 다음 12fps 틱까지 쉰다
+    var stillNow = !(media.state.playing && !idle) && !uiMoving && !bgFading();
+    return stillNow ? Math.max(0, 1 / Math.min(settings.fps, 12) - accUi) : 0;
   }
-  window.requestAnimationFrame(frame);
+  pace.start();
 })();

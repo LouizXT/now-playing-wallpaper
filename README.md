@@ -21,7 +21,7 @@
 
 ## 설치
 
-1. 이 저장소의 초록색 **Code > Download ZIP**으로 받아 압축을 풀고, 그 안의 `now-playing` 폴더를 Windows PC에서 쓸 곳에 둬요. 이 폴더 안에는 배경화면 파일(`index.html`, `style.css`, `js/`의 스크립트 일곱 개 — `photo.js`는 내 사진 배경용 —, `fonts/`)만 있어요(`dev` 폴더, `docs` 폴더(README 그림), `LICENSE`, 이 README, `설정-속성.txt`는 배경화면이 아니라서 가져가지 않아도 돼요). 내 사진은 이 폴더에 넣지 마세요(아래 참고).
+1. 이 저장소의 초록색 **Code > Download ZIP**으로 받아 압축을 풀고, 그 안의 `now-playing` 폴더를 Windows PC에서 쓸 곳에 둬요. 이 폴더 안에는 배경화면 파일(`index.html`, `style.css`, `js/`의 스크립트 여덟 개 — `photo.js`는 내 사진 배경용 —, `fonts/`)만 있어요(`dev` 폴더, `docs` 폴더(README 그림), `LICENSE`, 이 README, `설정-속성.txt`는 배경화면이 아니라서 가져가지 않아도 돼요). 내 사진은 이 폴더에 넣지 마세요(아래 참고).
    `index.html`을 바탕화면이나 다운로드 폴더에 따로 꺼내 두지 마세요. 같은 폴더의 다른 파일까지 전부 가져오게 돼요.
 2. Wallpaper Engine에서 **Wallpaper Editor**를 열고 `now-playing/index.html`을 **Create Wallpaper**로 끌어 놓아요.
    **New Web Wallpaper** 창의 파일 목록에 이 배경화면의 파일만 있는지 확인하고 **OK**를 눌러요.
