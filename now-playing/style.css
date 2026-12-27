@@ -90,7 +90,8 @@ canvas { display: block; }
 }
 .paused #lp { transform: translate3d(calc(var(--p) * -80), 0, 0); }
 #lpSpin { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
-#lpGroove { width: 100%; height: 100%; border-radius: 50%; }
+/* 원 밖이 투명한 그림이라 border-radius를 걸지 않는다(캔버스에 걸면 돌 때마다 매 프레임 둥글게 자르는 단계가 하나 더 생긴다) */
+#lpGroove { width: 100%; height: 100%; }
 #lpLabel {
   position: absolute; left: 50%; top: 50%; width: 35%; height: 35%; margin: -17.5% 0 0 -17.5%;
   border-radius: 50%; object-fit: cover; background: #2a2a2d; display: none;
