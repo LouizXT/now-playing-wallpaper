@@ -221,7 +221,9 @@
 
   var last = performance.now() / 1000;
   var lastUi = last, lastBg = last;
-  var accUi = 0, accBg = 0;
+  var ticker = NP.pace.createTicker();
+  var filling = false, sliding = false;          // 글자가 채워지는 중, 마우스 시차가 움직이는 중(60fps가 필요한 것)
+  var barsMoving = false, vinylMoving = false;
   var uiMoving = false;
   var bgInput = { now: 0, elapsed: 0, bass: 0, bright: 1, mouseActive: false, mouseX: 0.5, mouseY: 0.5 };
   var specInput = { elapsed: 0, reactive: true, sensitivity: 1 };
@@ -229,44 +231,39 @@
   // 내 사진이 화면을 덮으면 scene.frame을 부르지 않아 fade가 진행되지 않는다. 그때의 scene.active는 움직임으로 치지 않는다
   function bgFading() { return scene.active && !photo.covering(); }
 
-  // 한 번의 일. 다음 일까지 기다려도 되는 시간(초)을 돌려준다(0이면 다음 프레임에 바로)
+  /* 한 번의 일. 다음 일까지 기다려도 되는 시간(초)을 돌려준다(0이면 다음 프레임에 바로).
+     fps(사용자 설정이 상한): 글자 채움·마우스 시차는 60, 그 밖의 움직임은 30, 멈춰 있으면 12.
+     마스터 틱 하나로 돈다: kind 1 = 시간·가사·시차, kind 2 = 거기에 막대·LP·배경(항상 30fps) */
   function frame() {
     var now = performance.now() / 1000;
     var dt = Math.min(now - last, 1);
     last = now;
     var playing = media.state.playing && !idle;
-    // UI는 재생 중이거나 움직이는 것이 있으면 min(fps, 60), 아니면 12fps. 배경은 최대 30fps(멈춰 있으면 12fps)
-    var smooth = playing || uiMoving;
-    // 멈춰 있으면 UI 틱과 배경 틱을 같은 프레임에 맞춘다(따로 떨어지면 12fps가 아니라 24fps로 그려진다)
-    if (!playing && !uiMoving && !bgFading()) accBg = accUi;
-    var uiFps = smooth ? Math.min(settings.fps, 60) : Math.min(settings.fps, 12);
-    var bgFps = (playing || uiMoving || bgFading()) ? Math.min(settings.fps, 30) : Math.min(settings.fps, 12);
+    var moving = playing || uiMoving || bgFading();
+    var kind = ticker.tick(dt, NP.pace.rate(settings.fps, moving, filling || sliding));
 
-    accUi += dt;
-    if (accUi >= 1 / uiFps) {
-      accUi %= 1 / uiFps;
+    if (kind >= 1) {
       var el = Math.min(now - lastUi, 0.25);
       lastUi = now;
-      var pos = 0, dur = 0;
+      var pos = 0, dur = 0, fill = false;
       if (!idle) {
         pos = media.currentPosition();
         dur = media.effectiveDuration(lyricsDuration);
         view.updateTimes(pos, dur);
-        view.updateLyrics(pos, dur);
+        fill = view.updateLyrics(pos, dur);
       }
+      filling = playing && fill;                   // 단어 중간에서 일시정지해도 60fps가 되지 않게
       view.setPlaying(playing || idle);
-      specInput.elapsed = el; specInput.reactive = settings.audioreactive; specInput.sensitivity = settings.sensitivity;
-      var barsMoving = spectrum.frame(specInput);
-      var vinyl = view.tickVinyl(el, playing);
-      var par = view.parallax(el);
-      uiMoving = barsMoving || vinyl || par;
+      sliding = view.parallax(el);
     }
 
-    accBg += dt;
-    if (accBg >= 1 / bgFps) {
-      accBg %= 1 / bgFps;
-      bgInput.elapsed = Math.min(now - lastBg, 0.25);
+    if (kind === 2) {
+      var eb = Math.min(now - lastBg, 0.25);
       lastBg = now;
+      specInput.elapsed = eb; specInput.reactive = settings.audioreactive; specInput.sensitivity = settings.sensitivity;
+      barsMoving = spectrum.frame(specInput);
+      vinylMoving = view.tickVinyl(eb, playing);
+      bgInput.elapsed = eb;
       bgInput.now = now;
       bgInput.bass = spectrum.bass;
       bgInput.bright = settings.bgbrightness;
@@ -275,10 +272,11 @@
       // 내 사진이 화면을 완전히 덮고 있으면 뒤의 배경은 그리지 않는다
       if (!photo.covering()) scene.frame(bgInput);
     }
+    uiMoving = barsMoving || vinylMoving || sliding;
     photo.tick();
     // 이번 틱에서 바뀐 값으로 다시 판단한다: 멈춰 있으면 다음 12fps 틱까지 쉰다
-    var stillNow = !(media.state.playing && !idle) && !uiMoving && !bgFading();
-    return stillNow ? Math.max(0, 1 / Math.min(settings.fps, 12) - accUi) : 0;
+    var still = !(media.state.playing && !idle) && !uiMoving && !bgFading();
+    return still ? ticker.wait(NP.pace.rate(settings.fps, false, false)) : 0;
   }
   pace.start();
 })();

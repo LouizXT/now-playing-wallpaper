@@ -314,12 +314,12 @@
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-  // 지금 부르는 줄: 단어 상태는 바뀔 때만, 부르는 중인 단어의 채움만 프레임마다
+  // 지금 부르는 줄: 단어 상태는 바뀔 때만, 부르는 중인 단어의 채움만 프레임마다. 채우는 중인 단어가 있으면 true
   function updateWords(s, t) {
     var w = s.words, n = w.length, i;
     if (!opts.karaoke) {
       if (s.done !== n) { for (i = 0; i < n; i++) w[i].el.className = 'w done'; s.done = n; s.act = -1; }
-      return;
+      return false;
     }
     var lo = 0, hi = n - 1, k = 0;             // k = 시작한 단어 수
     while (lo <= hi) {
@@ -337,6 +337,7 @@
       var x = Math.round(f * 200) / 2;
       if (x !== s.x) { s.x = x; w[act].el.style.setProperty('--x', String(x)); }
     }
+    return act >= 0;
   }
 
   var dotKey = '';
@@ -350,9 +351,9 @@
     for (k = 0; k < 3; k++) s.dots[k].style.setProperty('--f', String(v[k]));
   }
 
-  // 매 프레임: 줄이 바뀔 때만 배치를 건드린다
+  // 매 틱: 줄이 바뀔 때만 배치를 건드린다. 단어 가사의 글자가 채워지는 중이면 true(그때만 60fps로 부드럽게 그린다)
   V.updateLyrics = function (pos, duration) {
-    if (!opts.showlyrics) return;
+    if (!opts.showlyrics) return false;
     if (lyr.kind === 'synced') {
       var t = pos + opts.lyricoffset;
       var lo = 0, hi = lyr.n - 1, idx = -1;
@@ -363,13 +364,14 @@
       if (idx !== curIdx) placeSynced(idx);
       if (curSlot) {
         if (curSlot.kind === 'rest') updateRest(curSlot, t);
-        else if (curSlot.words) updateWords(curSlot, t);
+        else if (curSlot.words) return updateWords(curSlot, t);
       }
     } else if (lyr.kind === 'plain') {
       var st = 0;
       if (duration > 0 && lyr.n > PLAIN_N) st = Math.max(0, Math.min(lyr.n - PLAIN_N, Math.round(pos / duration * (lyr.n - PLAIN_N))));
       if (st !== curStart) placePlain(st);
     }
+    return false;
   };
 
   /* ---------- 안내 문구(막대 아래) ---------- */
